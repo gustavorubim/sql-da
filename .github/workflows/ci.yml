@@ -1,0 +1,40 @@
+name: Offline CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOOGLE_API_KEY: ""
+      GEMINI_API_KEY: ""
+      GOOGLE_APPLICATION_CREDENTIALS: ""
+      ORACLE_DB_PASSWORD: ""
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+      PYTHONHASHSEED: "0"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - name: Offline quality checks
+        run: |
+          uv sync --locked --python 3.13 --no-editable
+          uv run --locked --no-editable ruff format --check .
+          uv run --locked --no-editable ruff check .
+          uv run --locked --no-editable pytest --cov=src/sql_da --cov-fail-under=95
